@@ -8,11 +8,12 @@
 import { config } from "./config.js";
 import { me, tool, Refused, SignedOut } from "./ajems.js";
 import { contextOf, readBody } from "./oauth.js";
+import { toolResult } from "./content.js";
 import { sha256 } from "./seal.js";
 import { store } from "./store.js";
 
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const VERSION = "5.0.3";
+const VERSION = "5.1.0";
 
 const INSTRUCTIONS = `You are connected to AJEMS (a no-code operations platform) as the signed-in person, with exactly their permissions.
 - Start with list_apps_and_forms when you do not know which form a question is about, then show_form_fields before filtering, counting or summarising.
@@ -26,17 +27,14 @@ const rpcResult = (id, result) => ({ jsonrpc: "2.0", id, result });
 
 class NeedsSignIn extends Error {}
 
-function textResult(value, isError = false) {
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-  return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}),
-           ...(!isError && value && typeof value === "object" && !Array.isArray(value) ? { structuredContent: value } : {}) };
-}
+// (what an answer looks like to the AI client is in content.js: text and, for read_file, pictures)
+const textResult = toolResult;
 
 /** A write's confirmation may be used once (AJEMS checks the rest). */
 function confirmationOf(name, args) {
   if (!args || typeof args.confirmation_id !== "string" || !args.confirmation_id) return null;
-  if (name === "add_records" && args.confirm !== true) return null;
-  return ["add_records", "create_app", "save_flow"].includes(name) ? args.confirmation_id : null;
+  if (["add_records", "upload_file"].includes(name) && args.confirm !== true) return null;
+  return ["add_records", "upload_file", "create_app", "save_flow"].includes(name) ? args.confirmation_id : null;
 }
 
 async function handle(ctx, msg) {

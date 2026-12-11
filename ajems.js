@@ -51,7 +51,9 @@ export const me = (ctx) => call(`${apiBase(ctx.org)}/ajen/mcp/me/`, { token: ctx
 const SLOW = new Set(["create_app", "save_flow"]);
 
 /** Run one tool as the signed-in person. */
+// (the header: this connector passes text and pictures on as blocks — content.js; AJEMS v2.72.0 read_file asks)
 export const tool = (ctx, name, args) => call(`${apiBase(ctx.org)}/ajen/mcp/tool/`, {
   method: "POST", token: ctx.token, body: { name, arguments: args || {} },
+  headers: { "X-Ajen-Mcp-Content": "blocks" },
   timeout: SLOW.has(name) ? config.buildTimeoutMs : config.upstreamTimeoutMs,
 });
